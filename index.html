@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KYC Review Desk: periodic client review simulator</title>
+<meta name="description" content="A working simulation of a wealth manager's periodic KYC review: risk rating, review due dates, document expiry, client requests, maker-checker approval and a tamper-evident audit log. Synthetic data only.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner">All clients, names and documents here are <b>synthetic</b>. This demo is not connected to any firm's systems and is not legal or compliance advice. Data stays in your browser.</div>
+<header>
+  <div class="brand">
+    <h1>KYC Review Desk</h1>
+    <span class="sub">Periodic client review, from risk rating to sign-off</span>
+  </div>
+  <div class="controls">
+    <label>Signed in as
+      <select id="user"></select>
+    </label>
+    <button id="tour" class="ghost">Guided tour</button>
+    <button id="reset" class="ghost">Reset demo</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="queue" class="active">Work queue</button>
+  <button data-tab="model">Risk model</button>
+  <button data-tab="audit">Audit log</button>
+  <button data-tab="about">How it works</button>
+</nav>
+<main>
+  <section id="tab-queue" class="tab active">
+    <div id="kpis" class="kpis"></div>
+    <div class="toolbar">
+      <input id="search" placeholder="Search client or ID">
+      <select id="fband"><option value="">All risk bands</option><option>High</option><option>Medium</option><option>Low</option></select>
+      <select id="fstatus"><option value="">All statuses</option></select>
+      <label class="chk"><input type="checkbox" id="fissues" checked> Only clients needing action</label>
+      <button id="export" class="ghost">Export CSV</button>
+    </div>
+    <table id="queue"><thead><tr>
+      <th>Client</th><th>Type</th><th>Risk</th><th>Next review</th><th>Issues</th><th>Status</th><th>Owner</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="tab-model" class="tab">
+    <p class="lead">The risk rating is plain, reviewable arithmetic. Change a weight or threshold and press <b>Apply</b>:
+      every client is re-scored, and anyone whose band changes is flagged for a re-rating review. These weights are a
+      demo policy, not a regulator's rulebook.</p>
+    <div class="grid2">
+      <div class="card"><h3>Factor weights (points)</h3><div id="weights"></div></div>
+      <div class="card"><h3>Bands and review frequency</h3><div id="bands"></div>
+        <h3>Higher-risk jurisdictions (demo list, fictional)</h3>
+        <input id="hrj" class="wide">
+        <div class="row"><button id="apply" class="primary">Apply</button> <span id="applymsg" class="muted"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-audit" class="tab">
+    <p class="lead">Every action is written to an append-only log. Each entry stores the SHA-256 hash of the previous
+      one, so editing or deleting any past entry breaks the chain from that point on.</p>
+    <div class="row"><button id="verify" class="primary">Verify chain</button>
+      <button id="tamper" class="ghost">Simulate tampering</button> <span id="verifymsg"></span></div>
+    <table id="audit"><thead><tr><th>#</th><th>Time</th><th>User</th><th>Event</th><th>Client</th><th>Detail</th><th>Hash</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="tab-about" class="tab about">
+    <h2>What this simulates</h2>
+    <p>After onboarding, a regulated wealth manager keeps every client file current: it re-rates risk, re-reviews
+      each client on a schedule set by that rating, chases expired IDs and old proofs of address, escalates possible
+      sanctions matches to the MLRO, and needs a second person to sign off each review. In many small firms this
+      lives in spreadsheets and inboxes. This desk runs the whole loop on 40 synthetic clients.</p>
+    <h2>Try this (3 minutes)</h2>
+    <ol>
+      <li>In the <b>Work queue</b>, open the top client. The panel shows why they're there: each issue, the risk score broken down factor by factor, and their documents.</li>
+      <li>As <b>Maya (Analyst)</b>: <i>Start review</i>, then <i>Request info</i>. The client email is drafted from the issues found. Then <i>Simulate client reply</i> to receive updated documents.</li>
+      <li><i>Submit for approval</i>. Try to approve as Maya: you can't. Switch to <b>Lina (Compliance)</b> and approve. If Lina submits a review herself, she can't approve her own work either (four-eyes rule).</li>
+      <li>Open a client with a <b>possible sanctions match</b>. It can't be submitted; it must be escalated, and only Compliance can clear it as a false positive or exit the relationship.</li>
+      <li>In <b>Risk model</b>, raise the PEP weight or lower the High threshold and press Apply. Watch clients get flagged for re-rating and their review dates move.</li>
+      <li>In <b>Audit log</b>, press <i>Verify chain</i>, then <i>Simulate tampering</i> and verify again.</li>
+    </ol>
+    <h2>Rules used</h2>
+    <ul>
+      <li>Risk score = sum of factor points. Band thresholds and review frequency (default High 12, Medium 24, Low 36 months) are editable.</li>
+      <li>A possible sanctions match blocks the review until Compliance clears it or exits the client.</li>
+      <li>Expired IDs block submission. IDs expiring within 60 days, a proof of address older than 12 months, a changed risk band and an upcoming review raise lower-priority issues.</li>
+      <li>Approvals need a Compliance user who is not the person who submitted the review.</li>
+    </ul>
+    <h2>What it is not</h2>
+    <p>It has no backend, no real screening and no real data. Names and jurisdictions are invented. A real version
+      would plug into the firm's CRM and screening provider, keep data in-region and store the audit log in
+      write-once storage. The point is to show the workflow, and to adapt it to how your team actually works.</p>
+    <p>Companion project that reads onboarding document packs with an LLM behind a PII-masking proxy:
+      <a href="https://github.com/Shubham0523/kyc-pack-checker">kyc-pack-checker</a>. Source for this desk:
+      <a href="https://github.com/Shubham0523/kyc-review-desk">kyc-review-desk</a>.</p>
+  </section>
+</main>
+
+<div id="drawer" class="drawer hidden"><div class="drawer-inner">
+  <button id="close" class="close" aria-label="Close">×</button>
+  <div id="detail"></div>
+</div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
