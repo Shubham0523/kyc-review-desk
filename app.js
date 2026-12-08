@@ -368,11 +368,16 @@ $("#verify").onclick = async () => {
   else { $("#verifymsg").innerHTML = `<span class="bad">Chain broken at entry #${r.at}: it was edited after being written.</span>`; document.querySelector(`#audit tr[data-seq="${r.at}"]`)?.classList.add("tampered"); }
 };
 $("#tamper").onclick = () => {
+  const t = S.audit.find((e) => e.tampered);
+  if (t) { t.detail = t.original; delete t.tampered; delete t.original; save(); renderAudit(); $("#tamper").textContent = "Simulate tampering"; $("#verifymsg").innerHTML = '<span class="muted">Edit undone. Press Verify chain.</span>'; return; }
   if (S.audit.length < 2) { toast("Take a few actions first"); return; }
   const e = S.audit[Math.floor(S.audit.length / 2)];
+  e.original = e.detail; e.tampered = true;
   e.detail = e.detail + " (quietly edited)"; save(); renderAudit();
+  $("#tamper").textContent = "Undo tampering";
   $("#verifymsg").innerHTML = `<span class="muted">Entry #${e.seq} was edited directly in storage. Now press Verify chain.</span>`;
 };
+if (S.audit.some((e) => e.tampered)) $("#tamper").textContent = "Undo tampering";
 
 /* ---------- wiring ---------- */
 function show(tab) {
