@@ -54,7 +54,7 @@ function generate() {
     const nat = r() < 0.12 ? pick(DEFAULT_MODEL.hrj) : pick(low);
     const onboarded = addDays(TODAY, -Math.floor(400 + r() * 1600));
     // last review spread so some are overdue, some due soon, most current
-    const lastReview = addDays(TODAY, -Math.floor(60 + r() * 1100));
+    const lastReview = addDays(TODAY, -Math.floor(60 + r() * 720));
     const c = {
       id: "C-" + (1001 + i),
       name: corporate ? corp[(i / 7) | 0] : pick(first) + " " + pick(last),
@@ -75,7 +75,7 @@ function generate() {
       status: null, owner: null, submittedBy: null, notes: [],
       docs: [],
     };
-    const idExp = r() < 0.15 ? addDays(TODAY, -Math.floor(5 + r() * 120)) : r() < 0.2 ? addDays(TODAY, Math.floor(5 + r() * 55)) : addDays(TODAY, Math.floor(200 + r() * 1500));
+    const idExp = r() < 0.08 ? addDays(TODAY, -Math.floor(5 + r() * 120)) : r() < 0.1 ? addDays(TODAY, Math.floor(5 + r() * 55)) : addDays(TODAY, Math.floor(200 + r() * 1500));
     if (corporate) {
       c.docs.push({ type: "Trade licence", expiry: idExp, received: lastReview });
       c.docs.push({ type: "Register of beneficial owners", expiry: null, received: lastReview });
@@ -94,8 +94,15 @@ function generate() {
   const model = JSON.parse(JSON.stringify(DEFAULT_MODEL));
   for (const c of clients) {
     c.approvedBand = score(c, model).band;
-    if (r() < 0.12) c.approvedBand = c.approvedBand === "High" ? "Medium" : c.approvedBand === "Medium" ? "Low" : "Low";
+    // spread last reviews across each client's own review cycle, a few slightly past due
+    const cycle = model.months[c.approvedBand] * 30.4;
+    c.lastReview = addDays(TODAY, -Math.floor(20 + r() * cycle * 1.04));
+    for (const d of c.docs) if (d.type !== "Proof of address" && d.received > c.lastReview) d.received = c.lastReview;
+    if (r() < 0.08) c.approvedBand = c.approvedBand === "High" ? "Medium" : c.approvedBand === "Medium" ? "Low" : "Low";
   }
+  // two files whose risk went up since the last approval (e.g. new information on file)
+  clients.filter((c, i) => i > 3 && score(c, model).band !== "Low" && c.sanctions === "clear").slice(0, 2)
+    .forEach((c) => { c.approvedBand = score(c, model).band === "High" ? "Medium" : "Low"; });
   return { clients, model, audit: [], user: "maya" };
 }
 
@@ -131,7 +138,8 @@ function issues(c, m) {
     else if (left <= 60) out.push({ code: "EXPIRING", sev: "medium", text: `${doc.type} expires in ${left} days (${doc.expiry}).`, doc: doc.type });
   }
   const poa = c.docs.find((x) => x.type === "Proof of address");
-  if (poa && days(TODAY, poa.received) > 365) out.push({ code: "POA_OLD", sev: "medium", text: `Proof of address is ${days(TODAY, poa.received)} days old.`, doc: "Proof of address" });
+  const reviewing = d <= 60 || s.band !== c.approvedBand || ["in_review", "info_requested"].includes(c.status);
+  if (poa && reviewing && days(TODAY, poa.received) > 365) out.push({ code: "POA_OLD", sev: "medium", text: `Proof of address is ${days(TODAY, poa.received)} days old.`, doc: "Proof of address" });
   if (d < 0) out.push({ code: "OVERDUE", sev: "high", text: `Periodic review overdue by ${-d} days (was due ${due}).` });
   else if (d <= 60) out.push({ code: "DUE_SOON", sev: "medium", text: `Periodic review due in ${d} days (${due}).` });
   if (s.band !== c.approvedBand) out.push({ code: "RERATE", sev: "high", text: `Risk band is now ${s.band} (last approved: ${c.approvedBand}). Re-rating needs sign-off.` });
@@ -139,7 +147,7 @@ function issues(c, m) {
   return out;
 }
 const SEV_RANK = { blocker: 100, high: 30, medium: 10, info: 0 };
-const priority = (c, m) => issues(c, m).reduce((s, i) => s + SEV_RANK[i.sev], 0);
+const priority = (c, m) => issues(c, m).reduce((s, i) => s + SEV_RANK[i.sev] + (i.code === "SANCTIONS" ? 150 : 0), 0) + (c.status === "pending_approval" ? 5 : 0);
 const actionable = (c, m) => issues(c, m).some((i) => i.sev !== "info");
 function statusOf(c, m) {
   if (c.status) return c.status;
